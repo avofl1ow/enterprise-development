@@ -1,12 +1,12 @@
-using FoodDelivery.Application.Abstractions;
 using FoodDelivery.Application.Contracts.Categories;
 using FoodDelivery.Domain;
+using FoodDelivery.Domain.Repositories;
 using MapsterMapper;
 
 namespace FoodDelivery.Application.Services;
 
 /// <summary>
-/// Прикладной сервис управления категориями блюд.
+/// Асинхронный прикладной сервис управления категориями блюд.
 /// </summary>
 /// <param name="categoryRepository">Репозиторий категорий.</param>
 /// <param name="dishRepository">Репозиторий блюд для проверки ссылочной целостности.</param>
@@ -17,60 +17,57 @@ public class CategoryService(
     IMapper mapper) : ICategoryService
 {
     /// <inheritdoc />
-    public CategoryDto Create(CategoryCreateUpdateDto dto)
+    public async Task<CategoryDto> CreateAsync(CategoryCreateUpdateDto dto)
     {
         var entity = mapper.Map<Category>(dto);
-        entity.Id = categoryRepository.GenerateNextId();
-
-        var created = categoryRepository.Add(entity);
+        var created = await categoryRepository.AddAsync(entity);
         return mapper.Map<CategoryDto>(created);
     }
 
     /// <inheritdoc />
-    public CategoryDto Get(int id)
+    public async Task<CategoryDto> GetAsync(int id)
     {
-        var entity = categoryRepository.GetById(id)
+        var entity = await categoryRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Категория с идентификатором {id} не найдена.");
 
         return mapper.Map<CategoryDto>(entity);
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<CategoryDto> GetAll()
+    public async Task<IReadOnlyList<CategoryDto>> GetAllAsync()
     {
-        var entities = categoryRepository.GetAll();
+        var entities = await categoryRepository.GetAllAsync();
         return mapper.Map<List<CategoryDto>>(entities);
     }
 
     /// <inheritdoc />
-    public CategoryDto Update(int id, CategoryCreateUpdateDto dto)
+    public async Task<CategoryDto> UpdateAsync(int id, CategoryCreateUpdateDto dto)
     {
-        var existing = categoryRepository.GetById(id)
+        var existing = await categoryRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Категория с идентификатором {id} не найдена.");
 
         mapper.Map(dto, existing);
         existing.Id = id;
 
-        var updated = categoryRepository.Update(id, existing)
-            ?? throw new KeyNotFoundException($"Категория с идентификатором {id} не найдена.");
-
+        var updated = await categoryRepository.UpdateAsync(id, existing);
         return mapper.Map<CategoryDto>(updated);
     }
 
     /// <inheritdoc />
-    public void Delete(int id)
+    public async Task DeleteAsync(int id)
     {
-        if (categoryRepository.GetById(id) is null)
+        if (await categoryRepository.GetByIdAsync(id) is null)
         {
             throw new KeyNotFoundException($"Категория с идентификатором {id} не найдена.");
         }
 
-        if (dishRepository.GetAll().Any(dish => dish.CategoryId == id))
+        var dishes = await dishRepository.GetAllAsync();
+        if (dishes.Any(dish => dish.CategoryId == id))
         {
             throw new InvalidOperationException(
                 $"Невозможно удалить категорию с идентификатором {id}, так как на неё ссылаются существующие блюда.");
         }
 
-        categoryRepository.Delete(id);
+        await categoryRepository.DeleteAsync(id);
     }
 }

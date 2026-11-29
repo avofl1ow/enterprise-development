@@ -1,5 +1,4 @@
 using FoodDelivery.Api.Middleware;
-using FoodDelivery.Application.Abstractions;
 using FoodDelivery.Application.Contracts.Analytics;
 using FoodDelivery.Application.Contracts.Categories;
 using FoodDelivery.Application.Contracts.Clients;
@@ -9,8 +8,8 @@ using FoodDelivery.Application.Contracts.Restaurants;
 using FoodDelivery.Application.Mapping;
 using FoodDelivery.Application.Services;
 using FoodDelivery.Domain;
-using FoodDelivery.Infrastructure.InMemory.Data;
-using FoodDelivery.Infrastructure.InMemory.Repositories;
+using FoodDelivery.Domain.Repositories;
+using FoodDelivery.Infrastructure.EfCore.Repositories;
 using Mapster;
 using MapsterMapper;
 
@@ -22,7 +21,7 @@ namespace FoodDelivery.Api.Extensions;
 public static class ServiceCollectionExtensions
 {
     /// <summary>
-    /// Регистрирует in-memory репозитории, конфигурацию Mapster, прикладные сервисы и обработку ошибок API.
+    /// Регистрирует EF Core-репозитории, конфигурацию Mapster, прикладные сервисы и обработку ошибок API.
     /// </summary>
     /// <param name="services">Коллекция сервисов DI.</param>
     /// <returns>Обновлённая коллекция сервисов DI.</returns>
@@ -31,21 +30,20 @@ public static class ServiceCollectionExtensions
         services.AddProblemDetails();
         services.AddExceptionHandler<ApiExceptionHandler>();
 
-        services.AddInMemoryRepositories();
+        services.AddEfCoreRepositories();
         services.AddMapping();
         services.AddApplicationServices();
 
         return services;
     }
 
-    private static void AddInMemoryRepositories(this IServiceCollection services)
+    private static void AddEfCoreRepositories(this IServiceCollection services)
     {
-        services.AddSingleton<FoodDeliverySeedData>();
-        services.AddSingleton<IRepository<Category, int>, CategoryRepository>();
-        services.AddSingleton<IRepository<Client, int>, ClientRepository>();
-        services.AddSingleton<IRepository<Restaurant, int>, RestaurantRepository>();
-        services.AddSingleton<IRepository<Dish, int>, DishRepository>();
-        services.AddSingleton<IOrderRepository, OrderRepository>();
+        services.AddScoped<IRepository<Category, int>, EfCategoryRepository>();
+        services.AddScoped<IRepository<Client, int>, EfClientRepository>();
+        services.AddScoped<IRepository<Restaurant, int>, EfRestaurantRepository>();
+        services.AddScoped<IRepository<Dish, int>, EfDishRepository>();
+        services.AddScoped<IOrderRepository, EfOrderRepository>();
     }
 
     private static void AddMapping(this IServiceCollection services)

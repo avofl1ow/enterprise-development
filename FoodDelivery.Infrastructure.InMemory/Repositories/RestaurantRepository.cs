@@ -13,7 +13,7 @@ public class RestaurantRepository : InMemoryRepositoryBase<Restaurant>
     /// </summary>
     /// <param name="seedData">Набор начальных данных.</param>
     public RestaurantRepository(FoodDeliverySeedData seedData)
-        : base(seedData.Restaurants, restaurant => restaurant.Id)
+        : base(seedData.Restaurants, restaurant => restaurant.Id, (restaurant, id) => restaurant.Id = id)
     {
     }
 }

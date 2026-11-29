@@ -1,91 +1,54 @@
-# Разработка корпоративных приложений — лабораторная работа №1
+# Разработка корпоративных приложений — FoodDelivery (.NET 10)
 
-## «Классы»
-
-В рамках первой лабораторной работы реализована объектно-ориентированная модель **службы доставки еды**, подготовлены тестовые данные и unit-тесты с использованием LINQ.
-
-Данные хранятся **в памяти в виде коллекций**.
-
-Вариант: 26
+Сервис единой службы доставки еды из различных ресторанов.  
+Вариант: **26**.
 
 ---
 
-## Предметная область
+## Архитектура решения
 
-Проект моделирует работу единой службы доставки еды из различных ресторанов.
-
-### Основные сущности
-
-| Класс | Назначение |
+| Проект | Назначение |
 |---|---|
-| `Client` | Клиент службы доставки |
-| `Restaurant` | Ресторан-партнер |
-| `Category` | Категория блюда (Справочник) |
-| `Dish` | Блюдо из меню |
-| `OrderItem` | Конкретная позиция (блюдо и количество) в чеке |
-| `Order` | Оформленный заказ (Контракт) |
-
-
-
-## Связи между сущностями
-
-Основные связи предметной области:
-- `Order` содержит информацию о `Client`, `Restaurant` и список позиций `OrderItem`
-- `OrderItem` содержит информацию о `Dish` и количестве порций
-- `Dish` содержит информацию о справочнике `Category`
+| `FoodDelivery.Domain` | Доменные сущности (`Category`, `Client`, `Restaurant`, `Dish`, `Order`, `OrderItem`) с разметкой EF Core (`food_delivery`), асинхронные контракты репозиториев (`IRepository`, `IOrderRepository`) и сидер данных `DataSeeder` |
+| `FoodDelivery.Application.Contracts` | Контракты асинхронных CRUD- и аналитических сервисов (`IApplicationService`, `IAnalyticsService`), входные DTO с валидацией DataAnnotations и выходные DTO |
+| `FoodDelivery.Application` | Прикладные асинхронные сервисы (`CategoryService`, `ClientService`, `RestaurantService`, `DishService`, `OrderService`, `AnalyticsService`) и конфигурация маппинга `Mapster` |
+| `FoodDelivery.Infrastructure.InMemory` | Потокобезопасные асинхронные in-memory репозитории поверх `DataSeeder` |
+| `FoodDelivery.Infrastructure.EfCore` | Слой персистентности на Entity Framework Core + MS SQL Server: `FoodDeliveryDbContext`, сидирование через `HasData`, EF Core-репозитории и миграции (`InitialCreate`) |
+| `FoodDelivery.Api` | ASP.NET Core Web API контроллеры, глобальный обработчик ошибок (`ApiExceptionHandler` -> `ProblemDetails`), OpenAPI + Scalar, интеграция с Aspire и автоприменение миграций в `Development` |
+| `aspire/FoodDelivery.AppHost` | Оркестратор `.NET Aspire`: контейнер MS SQL Server (порт `2433`, БД `food-delivery-db`) и запуск `FoodDelivery.Api` |
+| `aspire/FoodDelivery.ServiceDefaults` | Общие настройки Aspire: OpenTelemetry (логи, метрики, трассировка), HealthChecks (`/health`, `/alive`), Service Discovery и Resilience |
+| `FoodDelivery.Tests` | Модульные тесты (xUnit v3) аналитических LINQ-запросов 1-й лабораторной работы |
 
 ---
 
-## Fixture
+## Связи между сущностями (схема `food_delivery`)
 
-Класс `FoodDeliveryFixture` содержит коллекции (таблицы данных в памяти):
-
-```csharp
-public List<Category> Categories { get; }
-public List<Dish> Dishes { get; }
-public List<Restaurant> Restaurants { get; }
-public List<Client> Clients { get; }
-public List<Order> Orders { get; }
-```
-
-В фикстуре вручную создаются жестко скоординированные данные:
-- 10 категорий блюд;
-- 15 наименований блюд;
-- 10 ресторанов;
-- 10 клиентов службы доставки;
-- 20 оформленных заказов со вложенным составом позиций.
-
-Итоговая сумма каждого заказа (`TotalAmount`) рассчитывается автоматически на основе цен входящих в него блюд и их количества, выступая строгим бизнес-контрактом.
+- `Order` (`orders`) ссылается на `Client` (`clients`), `Restaurant` (`restaurants`) и содержит коллекцию `OrderItem` (`order_items`)
+- `OrderItem` (`order_items`) ссылается на `Order` (`orders`) и `Dish` (`dishes`)
+- `Dish` (`dishes`) ссылается на `Category` (`categories`)
+- Итоговая сумма заказа (`Order.TotalAmount`) вычисляется на основе цен блюд и количества (`[NotMapped]`)
 
 ---
 
-## Unit-тесты
+## Аналитические запросы
 
-Тесты находятся в проекте `FoodDelivery.Tests`.
-
-Для повторного использования одного набора данных используется `FoodDeliveryFixture`.
-
-### `DomainTests`
-
-Тесты проверяют корректность созданного датасета, контракты инициализации свойств `required` и реляционную целостность связей между заказами, ресторанами и клиентами.
-
-### `QueriesTests`
-
-В тестах реализованы пять сложных аналитических LINQ-запросов:
-1. Вывод топ-5 ресторанов по общему количеству оформленных заказов (`GroupBy` + `Take`).
-2. Поиск и вывод списка заказов с минимальным временем доставки (`Min`).
-3. Сведения обо всех клиентах, заказывавших в выбранном ресторане, упорядоченные по алфавиту (`Distinct` + `OrderBy`).
-4. Сводная информация по каждой категории блюд за указанный период: число уникальных заказов, средний чек и общая сумма (`SelectMany` + `GroupBy`).
-5. Поиск клиента, который суммарно потратил на доставку наибольшую сумму за всё время работы приложения (`Sum` + `OrderByDescending`).
+1. Топ-5 ресторанов по количеству оформленных заказов (`GET /api/analytics/top-restaurants`)
+2. Заказы с минимальным временем доставки (`GET /api/analytics/fastest-orders`)
+3. Клиенты выбранного ресторана, упорядоченные по ФИО (`GET /api/analytics/restaurants/{restaurantId}/clients`)
+4. Сводная статистика по категориям блюд за период (`GET /api/analytics/category-summary`)
+5. Клиенты с наибольшей общей суммой заказов (`GET /api/analytics/top-spending-clients`)
 
 ---
 
-## Запуск тестов
+## Сборка, тесты и запуск
 
 ```powershell
-dotnet test
+# Сборка всего решения
+dotnet build FoodDelivery.slnx --configuration Release
+
+# Запуск юнит-тестов
+dotnet test FoodDelivery.slnx --configuration Release
+
+# Запуск через .NET Aspire (MS SQL Server + FoodDelivery.Api)
+dotnet run --project aspire/FoodDelivery.AppHost
 ```
-
-## Результаты
-![Результаты тестов](Results/test_results.jpg)
-

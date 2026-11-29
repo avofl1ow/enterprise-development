@@ -1,14 +1,14 @@
-using FoodDelivery.Application.Abstractions;
 using FoodDelivery.Application.Contracts.Analytics;
 using FoodDelivery.Application.Contracts.Clients;
 using FoodDelivery.Application.Contracts.Orders;
 using FoodDelivery.Domain;
+using FoodDelivery.Domain.Repositories;
 using MapsterMapper;
 
 namespace FoodDelivery.Application.Services;
 
 /// <summary>
-/// Прикладной сервис аналитических запросов службы доставки еды.
+/// Асинхронный прикладной сервис аналитических запросов службы доставки еды.
 /// </summary>
 /// <param name="orderRepository">Репозиторий заказов.</param>
 /// <param name="restaurantRepository">Репозиторий ресторанов.</param>
@@ -21,9 +21,9 @@ public class AnalyticsService(
     IMapper mapper) : IAnalyticsService
 {
     /// <inheritdoc />
-    public IReadOnlyList<TopRestaurantDto> GetTop5RestaurantsByOrderCount()
+    public async Task<IReadOnlyList<TopRestaurantDto>> GetTop5RestaurantsByOrderCountAsync()
     {
-        var orders = orderRepository.GetAll();
+        var orders = await orderRepository.GetAllAsync();
 
         var topRestaurants = orders
             .GroupBy(order => order.RestaurantId)
@@ -39,9 +39,10 @@ public class AnalyticsService(
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<OrderDto> GetOrdersWithMinimumDeliveryTime()
+    public async Task<IReadOnlyList<OrderDto>> GetOrdersWithMinimumDeliveryTimeAsync()
     {
-        var deliveredOrders = orderRepository.GetAll()
+        var orders = await orderRepository.GetAllAsync();
+        var deliveredOrders = orders
             .Where(order => order.DeliveredAt.HasValue)
             .ToList();
 
@@ -61,14 +62,15 @@ public class AnalyticsService(
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ClientDto> GetClientsByRestaurant(int restaurantId)
+    public async Task<IReadOnlyList<ClientDto>> GetClientsByRestaurantAsync(int restaurantId)
     {
-        if (restaurantRepository.GetById(restaurantId) is null)
+        if (await restaurantRepository.GetByIdAsync(restaurantId) is null)
         {
             throw new KeyNotFoundException($"Ресторан с идентификатором {restaurantId} не найден.");
         }
 
-        var orderedClients = orderRepository.GetAll()
+        var orders = await orderRepository.GetAllAsync();
+        var orderedClients = orders
             .Where(order => order.RestaurantId == restaurantId)
             .Select(order => order.Client)
             .DistinctBy(client => client.Id)
@@ -79,15 +81,18 @@ public class AnalyticsService(
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<CategorySummaryDto> GetCategorySummaryForPeriod(DateTime startDate, DateTime endDate)
+    public async Task<IReadOnlyList<CategorySummaryDto>> GetCategorySummaryForPeriodAsync(
+        DateTime startDate,
+        DateTime endDate)
     {
         if (startDate > endDate)
         {
             throw new ArgumentException("Дата начала периода не может быть позже даты окончания.", nameof(startDate));
         }
 
-        var categories = categoryRepository.GetAll().ToDictionary(category => category.Id);
-        var orders = orderRepository.GetAll();
+        var allCategories = await categoryRepository.GetAllAsync();
+        var categories = allCategories.ToDictionary(category => category.Id);
+        var orders = await orderRepository.GetAllAsync();
 
         var report = orders
             .Where(order => order.CookedAt >= startDate && order.CookedAt <= endDate)
@@ -116,9 +121,9 @@ public class AnalyticsService(
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<TopSpendingClientDto> GetClientsWithHighestTotalSpend()
+    public async Task<IReadOnlyList<TopSpendingClientDto>> GetClientsWithHighestTotalSpendAsync()
     {
-        var orders = orderRepository.GetAll();
+        var orders = await orderRepository.GetAllAsync();
         if (orders.Count == 0)
         {
             return [];

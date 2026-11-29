@@ -40,6 +40,7 @@ public class MappingRegister : IRegister
         config.NewConfig<OrderItemCreateUpdateDto, OrderItem>()
             .Ignore(dest => dest.Id)
             .Ignore(dest => dest.OrderId)
+            .Ignore(dest => dest.Order!)
             .Ignore(dest => dest.Dish);
 
         config.NewConfig<OrderCreateUpdateDto, Order>()

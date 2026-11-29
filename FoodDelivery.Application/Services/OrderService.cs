@@ -1,12 +1,12 @@
-using FoodDelivery.Application.Abstractions;
 using FoodDelivery.Application.Contracts.Orders;
 using FoodDelivery.Domain;
+using FoodDelivery.Domain.Repositories;
 using MapsterMapper;
 
 namespace FoodDelivery.Application.Services;
 
 /// <summary>
-/// Прикладной сервис управления заказами.
+/// Асинхронный прикладной сервис управления заказами.
 /// </summary>
 /// <param name="orderRepository">Репозиторий заказов.</param>
 /// <param name="clientRepository">Репозиторий клиентов.</param>
@@ -21,48 +21,46 @@ public class OrderService(
     IMapper mapper) : IOrderService
 {
     /// <inheritdoc />
-    public OrderDto Create(OrderCreateUpdateDto dto)
+    public async Task<OrderDto> CreateAsync(OrderCreateUpdateDto dto)
     {
         ValidateOrderDto(dto);
 
-        var orderId = orderRepository.GenerateNextId();
-        var (client, restaurant, items) = ResolveReferences(orderId, dto);
+        var (client, restaurant, items) = await ResolveReferencesAsync(dto);
 
         var entity = mapper.Map<Order>(dto);
-        entity.Id = orderId;
         entity.Client = client;
         entity.Restaurant = restaurant;
         entity.Items = items;
 
-        var created = orderRepository.Add(entity);
+        var created = await orderRepository.AddAsync(entity);
         return mapper.Map<OrderDto>(created);
     }
 
     /// <inheritdoc />
-    public OrderDto Get(int id)
+    public async Task<OrderDto> GetAsync(int id)
     {
-        var entity = orderRepository.GetById(id)
+        var entity = await orderRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Заказ с идентификатором {id} не найден.");
 
         return mapper.Map<OrderDto>(entity);
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<OrderDto> GetAll()
+    public async Task<IReadOnlyList<OrderDto>> GetAllAsync()
     {
-        var entities = orderRepository.GetAll();
+        var entities = await orderRepository.GetAllAsync();
         return mapper.Map<List<OrderDto>>(entities);
     }
 
     /// <inheritdoc />
-    public OrderDto Update(int id, OrderCreateUpdateDto dto)
+    public async Task<OrderDto> UpdateAsync(int id, OrderCreateUpdateDto dto)
     {
-        var existing = orderRepository.GetById(id)
+        var existing = await orderRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Заказ с идентификатором {id} не найден.");
 
         ValidateOrderDto(dto);
 
-        var (client, restaurant, items) = ResolveReferences(id, dto);
+        var (client, restaurant, items) = await ResolveReferencesAsync(dto);
 
         mapper.Map(dto, existing);
         existing.Id = id;
@@ -70,21 +68,19 @@ public class OrderService(
         existing.Restaurant = restaurant;
         existing.Items = items;
 
-        var updated = orderRepository.Update(id, existing)
-            ?? throw new KeyNotFoundException($"Заказ с идентификатором {id} не найден.");
-
+        var updated = await orderRepository.UpdateAsync(id, existing);
         return mapper.Map<OrderDto>(updated);
     }
 
     /// <inheritdoc />
-    public void Delete(int id)
+    public async Task DeleteAsync(int id)
     {
-        if (orderRepository.GetById(id) is null)
+        if (await orderRepository.GetByIdAsync(id) is null)
         {
             throw new KeyNotFoundException($"Заказ с идентификатором {id} не найден.");
         }
 
-        orderRepository.Delete(id);
+        await orderRepository.DeleteAsync(id);
     }
 
     private static void ValidateOrderDto(OrderCreateUpdateDto dto)
@@ -102,25 +98,22 @@ public class OrderService(
         }
     }
 
-    private (Client Client, Restaurant Restaurant, List<OrderItem> Items) ResolveReferences(
-        int orderId,
+    private async Task<(Client Client, Restaurant Restaurant, List<OrderItem> Items)> ResolveReferencesAsync(
         OrderCreateUpdateDto dto)
     {
-        var client = clientRepository.GetById(dto.ClientId)
+        var client = await clientRepository.GetByIdAsync(dto.ClientId)
             ?? throw new KeyNotFoundException($"Клиент с идентификатором {dto.ClientId} не найден.");
 
-        var restaurant = restaurantRepository.GetById(dto.RestaurantId)
+        var restaurant = await restaurantRepository.GetByIdAsync(dto.RestaurantId)
             ?? throw new KeyNotFoundException($"Ресторан с идентификатором {dto.RestaurantId} не найден.");
 
         var items = new List<OrderItem>(dto.Items.Count);
         foreach (var itemDto in dto.Items)
         {
-            var dish = dishRepository.GetById(itemDto.DishId)
+            var dish = await dishRepository.GetByIdAsync(itemDto.DishId)
                 ?? throw new KeyNotFoundException($"Блюдо с идентификатором {itemDto.DishId} не найдено.");
 
             var item = mapper.Map<OrderItem>(itemDto);
-            item.Id = orderRepository.GenerateNextOrderItemId();
-            item.OrderId = orderId;
             item.Dish = dish;
             items.Add(item);
         }

@@ -1,32 +1,48 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace FoodDelivery.Domain;
 
 /// <summary>
-/// Позиция в заказе
+/// Позиция в заказе.
 /// </summary>
+[Table("order_items", Schema = "food_delivery")]
 public class OrderItem
 {
     /// <summary>
-    /// ID позиции
+    /// ID позиции.
     /// </summary>
+    [Key]
+    [Column("id")]
     public int Id { get; set; }
 
     /// <summary>
-    /// ID заказа, в котором есть эта позиция
+    /// ID заказа, в котором есть эта позиция.
     /// </summary>
+    [Column("order_id")]
     public int OrderId { get; set; }
 
     /// <summary>
-    /// ID блюда
+    /// Ссылка на заказ.
     /// </summary>
+    [ForeignKey(nameof(OrderId))]
+    public virtual Order? Order { get; set; }
+
+    /// <summary>
+    /// ID блюда.
+    /// </summary>
+    [Column("dish_id")]
     public int DishId { get; set; }
 
     /// <summary>
-    /// Ссылка на блюдо
+    /// Ссылка на блюдо.
     /// </summary>
-    public required Dish Dish { get; set; }
+    [ForeignKey(nameof(DishId))]
+    public virtual Dish Dish { get; set; } = null!;
 
     /// <summary>
-    /// Количество блюд в позиции
+    /// Количество блюд в позиции.
     /// </summary>
+    [Column("quantity")]
     public int Quantity { get; set; }
 }

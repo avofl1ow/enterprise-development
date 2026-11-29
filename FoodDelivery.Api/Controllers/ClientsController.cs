@@ -17,10 +17,12 @@ public class ClientsController(IClientService clientService) : ControllerBase
     /// </summary>
     /// <returns>Коллекция клиентов.</returns>
     [HttpGet]
+    [EndpointSummary("Получить всех клиентов")]
+    [EndpointDescription("Возвращает список всех зарегистрированных клиентов службы доставки.")]
     [ProducesResponseType<IReadOnlyList<ClientDto>>(StatusCodes.Status200OK)]
-    public ActionResult<IReadOnlyList<ClientDto>> GetAll()
+    public async Task<ActionResult<IReadOnlyList<ClientDto>>> GetAll()
     {
-        return Ok(clientService.GetAll());
+        return Ok(await clientService.GetAllAsync());
     }
 
     /// <summary>
@@ -29,11 +31,13 @@ public class ClientsController(IClientService clientService) : ControllerBase
     /// <param name="id">Идентификатор клиента.</param>
     /// <returns>Найденный клиент.</returns>
     [HttpGet("{id:int}")]
+    [EndpointSummary("Получить клиента по ID")]
+    [EndpointDescription("Возвращает данные клиента по его идентификатору.")]
     [ProducesResponseType<ClientDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public ActionResult<ClientDto> Get(int id)
+    public async Task<ActionResult<ClientDto>> Get(int id)
     {
-        return Ok(clientService.Get(id));
+        return Ok(await clientService.GetAsync(id));
     }
 
     /// <summary>
@@ -42,11 +46,13 @@ public class ClientsController(IClientService clientService) : ControllerBase
     /// <param name="dto">Данные нового клиента.</param>
     /// <returns>Созданный клиент.</returns>
     [HttpPost]
+    [EndpointSummary("Создать клиента")]
+    [EndpointDescription("Регистрирует нового клиента службы доставки.")]
     [ProducesResponseType<ClientDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-    public ActionResult<ClientDto> Create([FromBody] ClientCreateUpdateDto dto)
+    public async Task<ActionResult<ClientDto>> Create([FromBody] ClientCreateUpdateDto dto)
     {
-        var created = clientService.Create(dto);
+        var created = await clientService.CreateAsync(dto);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
@@ -57,12 +63,14 @@ public class ClientsController(IClientService clientService) : ControllerBase
     /// <param name="dto">Обновлённые данные клиента.</param>
     /// <returns>Обновлённый клиент.</returns>
     [HttpPut("{id:int}")]
+    [EndpointSummary("Обновить клиента")]
+    [EndpointDescription("Обновляет контактные данные и адрес доставки клиента.")]
     [ProducesResponseType<ClientDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public ActionResult<ClientDto> Update(int id, [FromBody] ClientCreateUpdateDto dto)
+    public async Task<ActionResult<ClientDto>> Update(int id, [FromBody] ClientCreateUpdateDto dto)
     {
-        return Ok(clientService.Update(id, dto));
+        return Ok(await clientService.UpdateAsync(id, dto));
     }
 
     /// <summary>
@@ -71,12 +79,14 @@ public class ClientsController(IClientService clientService) : ControllerBase
     /// <param name="id">Идентификатор удаляемого клиента.</param>
     /// <returns>Результат удаления без содержимого.</returns>
     [HttpDelete("{id:int}")]
+    [EndpointSummary("Удалить клиента")]
+    [EndpointDescription("Удаляет клиента, если у него нет оформленных заказов.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
-        clientService.Delete(id);
+        await clientService.DeleteAsync(id);
         return NoContent();
     }
 }

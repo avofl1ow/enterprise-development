@@ -17,10 +17,12 @@ public class DishesController(IDishService dishService) : ControllerBase
     /// </summary>
     /// <returns>Коллекция блюд.</returns>
     [HttpGet]
+    [EndpointSummary("Получить все блюда")]
+    [EndpointDescription("Возвращает полный список блюд меню с их категориями.")]
     [ProducesResponseType<IReadOnlyList<DishDto>>(StatusCodes.Status200OK)]
-    public ActionResult<IReadOnlyList<DishDto>> GetAll()
+    public async Task<ActionResult<IReadOnlyList<DishDto>>> GetAll()
     {
-        return Ok(dishService.GetAll());
+        return Ok(await dishService.GetAllAsync());
     }
 
     /// <summary>
@@ -29,11 +31,13 @@ public class DishesController(IDishService dishService) : ControllerBase
     /// <param name="id">Идентификатор блюда.</param>
     /// <returns>Найденное блюдо.</returns>
     [HttpGet("{id:int}")]
+    [EndpointSummary("Получить блюдо по ID")]
+    [EndpointDescription("Возвращает данные блюда и его категории по идентификатору.")]
     [ProducesResponseType<DishDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public ActionResult<DishDto> Get(int id)
+    public async Task<ActionResult<DishDto>> Get(int id)
     {
-        return Ok(dishService.Get(id));
+        return Ok(await dishService.GetAsync(id));
     }
 
     /// <summary>
@@ -42,12 +46,14 @@ public class DishesController(IDishService dishService) : ControllerBase
     /// <param name="dto">Данные нового блюда.</param>
     /// <returns>Созданное блюдо.</returns>
     [HttpPost]
+    [EndpointSummary("Создать блюдо")]
+    [EndpointDescription("Добавляет новое блюдо в меню с привязкой к существующей категории.")]
     [ProducesResponseType<DishDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public ActionResult<DishDto> Create([FromBody] DishCreateUpdateDto dto)
+    public async Task<ActionResult<DishDto>> Create([FromBody] DishCreateUpdateDto dto)
     {
-        var created = dishService.Create(dto);
+        var created = await dishService.CreateAsync(dto);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
@@ -58,12 +64,14 @@ public class DishesController(IDishService dishService) : ControllerBase
     /// <param name="dto">Обновлённые данные блюда.</param>
     /// <returns>Обновлённое блюдо.</returns>
     [HttpPut("{id:int}")]
+    [EndpointSummary("Обновить блюдо")]
+    [EndpointDescription("Обновляет название, вес, цену и категорию существующего блюда.")]
     [ProducesResponseType<DishDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public ActionResult<DishDto> Update(int id, [FromBody] DishCreateUpdateDto dto)
+    public async Task<ActionResult<DishDto>> Update(int id, [FromBody] DishCreateUpdateDto dto)
     {
-        return Ok(dishService.Update(id, dto));
+        return Ok(await dishService.UpdateAsync(id, dto));
     }
 
     /// <summary>
@@ -72,12 +80,14 @@ public class DishesController(IDishService dishService) : ControllerBase
     /// <param name="id">Идентификатор удаляемого блюда.</param>
     /// <returns>Результат удаления без содержимого.</returns>
     [HttpDelete("{id:int}")]
+    [EndpointSummary("Удалить блюдо")]
+    [EndpointDescription("Удаляет блюдо из меню, если оно не используется в существующих заказах.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
-        dishService.Delete(id);
+        await dishService.DeleteAsync(id);
         return NoContent();
     }
 }

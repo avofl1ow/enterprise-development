@@ -19,10 +19,12 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
     /// </summary>
     /// <returns>Список топ-5 ресторанов с числом заказов.</returns>
     [HttpGet("top-restaurants")]
+    [EndpointSummary("Топ-5 ресторанов по количеству заказов")]
+    [EndpointDescription("Возвращает не более 5 ресторанов, отсортированных по убыванию числа заказов.")]
     [ProducesResponseType<IReadOnlyList<TopRestaurantDto>>(StatusCodes.Status200OK)]
-    public ActionResult<IReadOnlyList<TopRestaurantDto>> GetTop5RestaurantsByOrderCount()
+    public async Task<ActionResult<IReadOnlyList<TopRestaurantDto>>> GetTop5RestaurantsByOrderCount()
     {
-        return Ok(analyticsService.GetTop5RestaurantsByOrderCount());
+        return Ok(await analyticsService.GetTop5RestaurantsByOrderCountAsync());
     }
 
     /// <summary>
@@ -30,10 +32,12 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
     /// </summary>
     /// <returns>Коллекция заказов с минимальной длительностью доставки.</returns>
     [HttpGet("fastest-orders")]
+    [EndpointSummary("Заказы с минимальным временем доставки")]
+    [EndpointDescription("Возвращает все доставленные заказы с наименьшей длительностью доставки.")]
     [ProducesResponseType<IReadOnlyList<OrderDto>>(StatusCodes.Status200OK)]
-    public ActionResult<IReadOnlyList<OrderDto>> GetOrdersWithMinimumDeliveryTime()
+    public async Task<ActionResult<IReadOnlyList<OrderDto>>> GetOrdersWithMinimumDeliveryTime()
     {
-        return Ok(analyticsService.GetOrdersWithMinimumDeliveryTime());
+        return Ok(await analyticsService.GetOrdersWithMinimumDeliveryTimeAsync());
     }
 
     /// <summary>
@@ -42,11 +46,13 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
     /// <param name="restaurantId">Идентификатор ресторана.</param>
     /// <returns>Упорядоченный список клиентов выбранного ресторана.</returns>
     [HttpGet("restaurants/{restaurantId:int}/clients")]
+    [EndpointSummary("Клиенты выбранного ресторана")]
+    [EndpointDescription("Возвращает уникальных клиентов, оформлявших заказы в указанном ресторане, в алфавитном порядке по ФИО.")]
     [ProducesResponseType<IReadOnlyList<ClientDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public ActionResult<IReadOnlyList<ClientDto>> GetClientsByRestaurant(int restaurantId)
+    public async Task<ActionResult<IReadOnlyList<ClientDto>>> GetClientsByRestaurant(int restaurantId)
     {
-        return Ok(analyticsService.GetClientsByRestaurant(restaurantId));
+        return Ok(await analyticsService.GetClientsByRestaurantAsync(restaurantId));
     }
 
     /// <summary>
@@ -56,13 +62,15 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
     /// <param name="endDate">Конец периода (включительно).</param>
     /// <returns>Сводная статистика по категориям блюд за период.</returns>
     [HttpGet("category-summary")]
+    [EndpointSummary("Сводка по категориям за период")]
+    [EndpointDescription("Возвращает количество уникальных заказов, общую и среднюю сумму по каждой категории блюд за период.")]
     [ProducesResponseType<IReadOnlyList<CategorySummaryDto>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
-    public ActionResult<IReadOnlyList<CategorySummaryDto>> GetCategorySummaryForPeriod(
+    public async Task<ActionResult<IReadOnlyList<CategorySummaryDto>>> GetCategorySummaryForPeriod(
         [FromQuery] DateTime startDate,
         [FromQuery] DateTime endDate)
     {
-        return Ok(analyticsService.GetCategorySummaryForPeriod(startDate, endDate));
+        return Ok(await analyticsService.GetCategorySummaryForPeriodAsync(startDate, endDate));
     }
 
     /// <summary>
@@ -70,9 +78,11 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
     /// </summary>
     /// <returns>Список клиентов с максимальной суммой заказов.</returns>
     [HttpGet("top-spending-clients")]
+    [EndpointSummary("Клиенты с наибольшей суммой заказов")]
+    [EndpointDescription("Возвращает клиентов, потративших максимальную суммарную стоимость за всё время работы сервиса.")]
     [ProducesResponseType<IReadOnlyList<TopSpendingClientDto>>(StatusCodes.Status200OK)]
-    public ActionResult<IReadOnlyList<TopSpendingClientDto>> GetClientsWithHighestTotalSpend()
+    public async Task<ActionResult<IReadOnlyList<TopSpendingClientDto>>> GetClientsWithHighestTotalSpend()
     {
-        return Ok(analyticsService.GetClientsWithHighestTotalSpend());
+        return Ok(await analyticsService.GetClientsWithHighestTotalSpendAsync());
     }
 }

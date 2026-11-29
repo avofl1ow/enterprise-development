@@ -1,52 +1,65 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace FoodDelivery.Domain;
 
 /// <summary>
-/// Класс заказа
+/// Класс заказа.
 /// </summary>
+[Table("orders", Schema = "food_delivery")]
 public class Order
 {
     /// <summary>
-    /// ID заказа
+    /// ID заказа.
     /// </summary>
+    [Key]
+    [Column("id")]
     public int Id { get; set; }
 
     /// <summary>
-    /// Время приготовления
+    /// Время приготовления.
     /// </summary>
+    [Column("cooked_at", TypeName = "datetime2")]
     public DateTime CookedAt { get; set; }
 
     /// <summary>
-    /// Время доставки
+    /// Время доставки.
     /// </summary>
+    [Column("delivered_at", TypeName = "datetime2")]
     public DateTime? DeliveredAt { get; set; }
 
     /// <summary>
-    /// ID клиента
+    /// ID клиента.
     /// </summary>
+    [Column("client_id")]
     public int ClientId { get; set; }
 
     /// <summary>
-    /// Ссылка на клиента
+    /// Ссылка на клиента.
     /// </summary>
-    public required Client Client { get; set; }
+    [ForeignKey(nameof(ClientId))]
+    public virtual Client Client { get; set; } = null!;
 
     /// <summary>
-    /// ID ресторана
+    /// ID ресторана.
     /// </summary>
+    [Column("restaurant_id")]
     public int RestaurantId { get; set; }
 
     /// <summary>
-    /// Ссылка на ресторан
+    /// Ссылка на ресторан.
     /// </summary>
-    public required Restaurant Restaurant { get; set; }
+    [ForeignKey(nameof(RestaurantId))]
+    public virtual Restaurant Restaurant { get; set; } = null!;
 
     /// <summary>
-    /// Список заказанных позиций
+    /// Список заказанных позиций.
     /// </summary>
-    public List<OrderItem> Items { get; set; } = [];
+    public virtual List<OrderItem> Items { get; set; } = [];
 
     /// <summary>
-    /// Общая сумма заказа
+    /// Общая сумма заказа.
     /// </summary>
+    [NotMapped]
     public decimal TotalAmount => Items.Sum(item => item.Dish.Price * item.Quantity);
 }

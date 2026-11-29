@@ -13,7 +13,7 @@ public class CategoryRepository : InMemoryRepositoryBase<Category>
     /// </summary>
     /// <param name="seedData">Набор начальных данных.</param>
     public CategoryRepository(FoodDeliverySeedData seedData)
-        : base(seedData.Categories, category => category.Id)
+        : base(seedData.Categories, category => category.Id, (category, id) => category.Id = id)
     {
     }
 }

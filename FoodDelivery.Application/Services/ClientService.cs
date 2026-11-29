@@ -1,12 +1,12 @@
-using FoodDelivery.Application.Abstractions;
 using FoodDelivery.Application.Contracts.Clients;
 using FoodDelivery.Domain;
+using FoodDelivery.Domain.Repositories;
 using MapsterMapper;
 
 namespace FoodDelivery.Application.Services;
 
 /// <summary>
-/// Прикладной сервис управления клиентами.
+/// Асинхронный прикладной сервис управления клиентами.
 /// </summary>
 /// <param name="clientRepository">Репозиторий клиентов.</param>
 /// <param name="orderRepository">Репозиторий заказов для проверки ссылочной целостности.</param>
@@ -17,60 +17,57 @@ public class ClientService(
     IMapper mapper) : IClientService
 {
     /// <inheritdoc />
-    public ClientDto Create(ClientCreateUpdateDto dto)
+    public async Task<ClientDto> CreateAsync(ClientCreateUpdateDto dto)
     {
         var entity = mapper.Map<Client>(dto);
-        entity.Id = clientRepository.GenerateNextId();
-
-        var created = clientRepository.Add(entity);
+        var created = await clientRepository.AddAsync(entity);
         return mapper.Map<ClientDto>(created);
     }
 
     /// <inheritdoc />
-    public ClientDto Get(int id)
+    public async Task<ClientDto> GetAsync(int id)
     {
-        var entity = clientRepository.GetById(id)
+        var entity = await clientRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Клиент с идентификатором {id} не найден.");
 
         return mapper.Map<ClientDto>(entity);
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ClientDto> GetAll()
+    public async Task<IReadOnlyList<ClientDto>> GetAllAsync()
     {
-        var entities = clientRepository.GetAll();
+        var entities = await clientRepository.GetAllAsync();
         return mapper.Map<List<ClientDto>>(entities);
     }
 
     /// <inheritdoc />
-    public ClientDto Update(int id, ClientCreateUpdateDto dto)
+    public async Task<ClientDto> UpdateAsync(int id, ClientCreateUpdateDto dto)
     {
-        var existing = clientRepository.GetById(id)
+        var existing = await clientRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Клиент с идентификатором {id} не найден.");
 
         mapper.Map(dto, existing);
         existing.Id = id;
 
-        var updated = clientRepository.Update(id, existing)
-            ?? throw new KeyNotFoundException($"Клиент с идентификатором {id} не найден.");
-
+        var updated = await clientRepository.UpdateAsync(id, existing);
         return mapper.Map<ClientDto>(updated);
     }
 
     /// <inheritdoc />
-    public void Delete(int id)
+    public async Task DeleteAsync(int id)
     {
-        if (clientRepository.GetById(id) is null)
+        if (await clientRepository.GetByIdAsync(id) is null)
         {
             throw new KeyNotFoundException($"Клиент с идентификатором {id} не найден.");
         }
 
-        if (orderRepository.GetAll().Any(order => order.ClientId == id))
+        var orders = await orderRepository.GetAllAsync();
+        if (orders.Any(order => order.ClientId == id))
         {
             throw new InvalidOperationException(
                 $"Невозможно удалить клиента с идентификатором {id}, так как у него есть существующие заказы.");
         }
 
-        clientRepository.Delete(id);
+        await clientRepository.DeleteAsync(id);
     }
 }

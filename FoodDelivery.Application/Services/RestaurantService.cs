@@ -1,12 +1,12 @@
-using FoodDelivery.Application.Abstractions;
 using FoodDelivery.Application.Contracts.Restaurants;
 using FoodDelivery.Domain;
+using FoodDelivery.Domain.Repositories;
 using MapsterMapper;
 
 namespace FoodDelivery.Application.Services;
 
 /// <summary>
-/// Прикладной сервис управления ресторанами.
+/// Асинхронный прикладной сервис управления ресторанами.
 /// </summary>
 /// <param name="restaurantRepository">Репозиторий ресторанов.</param>
 /// <param name="orderRepository">Репозиторий заказов для проверки ссылочной целостности.</param>
@@ -17,60 +17,57 @@ public class RestaurantService(
     IMapper mapper) : IRestaurantService
 {
     /// <inheritdoc />
-    public RestaurantDto Create(RestaurantCreateUpdateDto dto)
+    public async Task<RestaurantDto> CreateAsync(RestaurantCreateUpdateDto dto)
     {
         var entity = mapper.Map<Restaurant>(dto);
-        entity.Id = restaurantRepository.GenerateNextId();
-
-        var created = restaurantRepository.Add(entity);
+        var created = await restaurantRepository.AddAsync(entity);
         return mapper.Map<RestaurantDto>(created);
     }
 
     /// <inheritdoc />
-    public RestaurantDto Get(int id)
+    public async Task<RestaurantDto> GetAsync(int id)
     {
-        var entity = restaurantRepository.GetById(id)
+        var entity = await restaurantRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Ресторан с идентификатором {id} не найден.");
 
         return mapper.Map<RestaurantDto>(entity);
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<RestaurantDto> GetAll()
+    public async Task<IReadOnlyList<RestaurantDto>> GetAllAsync()
     {
-        var entities = restaurantRepository.GetAll();
+        var entities = await restaurantRepository.GetAllAsync();
         return mapper.Map<List<RestaurantDto>>(entities);
     }
 
     /// <inheritdoc />
-    public RestaurantDto Update(int id, RestaurantCreateUpdateDto dto)
+    public async Task<RestaurantDto> UpdateAsync(int id, RestaurantCreateUpdateDto dto)
     {
-        var existing = restaurantRepository.GetById(id)
+        var existing = await restaurantRepository.GetByIdAsync(id)
             ?? throw new KeyNotFoundException($"Ресторан с идентификатором {id} не найден.");
 
         mapper.Map(dto, existing);
         existing.Id = id;
 
-        var updated = restaurantRepository.Update(id, existing)
-            ?? throw new KeyNotFoundException($"Ресторан с идентификатором {id} не найден.");
-
+        var updated = await restaurantRepository.UpdateAsync(id, existing);
         return mapper.Map<RestaurantDto>(updated);
     }
 
     /// <inheritdoc />
-    public void Delete(int id)
+    public async Task DeleteAsync(int id)
     {
-        if (restaurantRepository.GetById(id) is null)
+        if (await restaurantRepository.GetByIdAsync(id) is null)
         {
             throw new KeyNotFoundException($"Ресторан с идентификатором {id} не найден.");
         }
 
-        if (orderRepository.GetAll().Any(order => order.RestaurantId == id))
+        var orders = await orderRepository.GetAllAsync();
+        if (orders.Any(order => order.RestaurantId == id))
         {
             throw new InvalidOperationException(
                 $"Невозможно удалить ресторан с идентификатором {id}, так как на него ссылаются существующие заказы.");
         }
 
-        restaurantRepository.Delete(id);
+        await restaurantRepository.DeleteAsync(id);
     }
 }

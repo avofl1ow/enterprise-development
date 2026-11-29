@@ -13,7 +13,7 @@ public class ClientRepository : InMemoryRepositoryBase<Client>
     /// </summary>
     /// <param name="seedData">Набор начальных данных.</param>
     public ClientRepository(FoodDeliverySeedData seedData)
-        : base(seedData.Clients, client => client.Id)
+        : base(seedData.Clients, client => client.Id, (client, id) => client.Id = id)
     {
     }
 }

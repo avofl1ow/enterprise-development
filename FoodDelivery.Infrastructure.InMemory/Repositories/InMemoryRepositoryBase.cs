@@ -1,9 +1,9 @@
-using FoodDelivery.Application.Abstractions;
+using FoodDelivery.Domain.Repositories;
 
 namespace FoodDelivery.Infrastructure.InMemory.Repositories;
 
 /// <summary>
-/// Потокобезопасная базовая реализация in-memory репозитория для сущностей с целочисленным идентификатором.
+/// Потокобезопасная асинхронная базовая реализация in-memory репозитория для сущностей с целочисленным идентификатором.
 /// </summary>
 /// <typeparam name="TEntity">Тип доменной сущности.</typeparam>
 public abstract class InMemoryRepositoryBase<TEntity> : IRepository<TEntity, int>
@@ -12,6 +12,7 @@ public abstract class InMemoryRepositoryBase<TEntity> : IRepository<TEntity, int
     private readonly Lock _syncRoot = new();
     private readonly Dictionary<int, TEntity> _storage;
     private readonly Func<TEntity, int> _idSelector;
+    private readonly Action<TEntity, int> _idSetter;
     private int _lastId;
 
     /// <summary>
@@ -19,9 +20,14 @@ public abstract class InMemoryRepositoryBase<TEntity> : IRepository<TEntity, int
     /// </summary>
     /// <param name="seedEntities">Начальные данные для заполнения хранилища.</param>
     /// <param name="idSelector">Функция извлечения идентификатора из сущности.</param>
-    protected InMemoryRepositoryBase(IEnumerable<TEntity> seedEntities, Func<TEntity, int> idSelector)
+    /// <param name="idSetter">Действие установки идентификатора сущности.</param>
+    protected InMemoryRepositoryBase(
+        IEnumerable<TEntity> seedEntities,
+        Func<TEntity, int> idSelector,
+        Action<TEntity, int> idSetter)
     {
         _idSelector = idSelector;
+        _idSetter = idSetter;
         _storage = [];
 
         foreach (var entity in seedEntities)
@@ -37,67 +43,67 @@ public abstract class InMemoryRepositoryBase<TEntity> : IRepository<TEntity, int
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<TEntity> GetAll()
+    public virtual Task<IReadOnlyList<TEntity>> GetAllAsync()
     {
         lock (_syncRoot)
         {
-            return [.. _storage.Values.OrderBy(_idSelector)];
+            IReadOnlyList<TEntity> result = [.. _storage.Values.OrderBy(_idSelector)];
+            return Task.FromResult(result);
         }
     }
 
     /// <inheritdoc />
-    public TEntity? GetById(int id)
+    public virtual Task<TEntity?> GetByIdAsync(int id)
     {
         lock (_syncRoot)
         {
-            return _storage.GetValueOrDefault(id);
+            return Task.FromResult(_storage.GetValueOrDefault(id));
         }
     }
 
     /// <inheritdoc />
-    public TEntity Add(TEntity entity)
+    public virtual Task<TEntity> AddAsync(TEntity entity)
     {
         lock (_syncRoot)
         {
             var id = _idSelector(entity);
-            _storage[id] = entity;
-
-            if (id > _lastId)
+            if (id <= 0)
+            {
+                id = Interlocked.Increment(ref _lastId);
+                _idSetter(entity, id);
+            }
+            else if (id > _lastId)
             {
                 _lastId = id;
             }
 
-            return entity;
+            _storage[id] = entity;
+            return Task.FromResult(entity);
         }
     }
 
     /// <inheritdoc />
-    public TEntity? Update(int id, TEntity entity)
+    public virtual Task<TEntity> UpdateAsync(int id, TEntity entity)
     {
         lock (_syncRoot)
         {
             if (!_storage.ContainsKey(id))
             {
-                return null;
+                throw new KeyNotFoundException($"Сущность типа {typeof(TEntity).Name} с идентификатором {id} не найдена.");
             }
 
+            _idSetter(entity, id);
             _storage[id] = entity;
-            return entity;
+            return Task.FromResult(entity);
         }
     }
 
     /// <inheritdoc />
-    public bool Delete(int id)
+    public virtual Task<bool> DeleteAsync(int id)
     {
         lock (_syncRoot)
         {
-            return _storage.Remove(id);
+            return Task.FromResult(_storage.Remove(id));
         }
-    }
-
-    /// <inheritdoc />
-    public int GenerateNextId()
-    {
-        return Interlocked.Increment(ref _lastId);
     }
 }
