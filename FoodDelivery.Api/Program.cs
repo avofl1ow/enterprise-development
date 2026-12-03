@@ -13,6 +13,7 @@ builder.AddSqlServerDbContext<FoodDeliveryDbContext>(
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddFoodDeliveryServices();
+builder.Services.AddGrpcReceiver(builder.Configuration);
 
 var app = builder.Build();
 

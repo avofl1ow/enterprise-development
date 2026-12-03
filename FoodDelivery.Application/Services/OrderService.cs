@@ -2,6 +2,7 @@ using FoodDelivery.Application.Contracts.Orders;
 using FoodDelivery.Domain;
 using FoodDelivery.Domain.Repositories;
 using MapsterMapper;
+using Microsoft.Extensions.Logging;
 
 namespace FoodDelivery.Application.Services;
 
@@ -13,12 +14,14 @@ namespace FoodDelivery.Application.Services;
 /// <param name="restaurantRepository">Репозиторий ресторанов.</param>
 /// <param name="dishRepository">Репозиторий блюд.</param>
 /// <param name="mapper">Маппер сущностей и DTO.</param>
+/// <param name="logger">Логгер сервиса заказов.</param>
 public class OrderService(
     IOrderRepository orderRepository,
     IRepository<Client, int> clientRepository,
     IRepository<Restaurant, int> restaurantRepository,
     IRepository<Dish, int> dishRepository,
-    IMapper mapper) : IOrderService
+    IMapper mapper,
+    ILogger<OrderService> logger) : IOrderService
 {
     /// <inheritdoc />
     public async Task<OrderDto> CreateAsync(OrderCreateUpdateDto dto)
@@ -81,6 +84,116 @@ public class OrderService(
         }
 
         await orderRepository.DeleteAsync(id);
+    }
+
+    /// <inheritdoc />
+    public async Task ReceiveOrdersAsync(IList<OrderCreateUpdateDto> orders, CancellationToken ct = default)
+    {
+        if (orders.Count == 0)
+        {
+            logger.LogInformation("Получен пустой пакет заказов.");
+            return;
+        }
+
+        var clients = (await clientRepository.GetAllAsync()).ToDictionary(client => client.Id);
+        var restaurants = (await restaurantRepository.GetAllAsync()).ToDictionary(restaurant => restaurant.Id);
+        var dishes = (await dishRepository.GetAllAsync()).ToDictionary(dish => dish.Id);
+
+        var accepted = 0;
+        var skipped = 0;
+
+        foreach (var dto in orders)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            if (!TryValidateIncomingOrder(dto, clients, restaurants, dishes, out var reason))
+            {
+                skipped++;
+                logger.LogWarning(
+                    "Заказ пропущен при приёме: {Reason} (ClientId={ClientId}, RestaurantId={RestaurantId}).",
+                    reason,
+                    dto.ClientId,
+                    dto.RestaurantId);
+                continue;
+            }
+
+            var entity = mapper.Map<Order>(dto);
+            entity.Client = clients[dto.ClientId];
+            entity.Restaurant = restaurants[dto.RestaurantId];
+            entity.Items = dto.Items
+                .Select(itemDto =>
+                {
+                    var item = mapper.Map<OrderItem>(itemDto);
+                    item.Dish = dishes[itemDto.DishId];
+                    return item;
+                })
+                .ToList();
+
+            await orderRepository.AddAsync(entity);
+            accepted++;
+        }
+
+        logger.LogInformation(
+            "Обработка пакета заказов завершена: принято {Accepted}, пропущено {Skipped} из {Total}.",
+            accepted,
+            skipped,
+            orders.Count);
+    }
+
+    private static bool TryValidateIncomingOrder(
+        OrderCreateUpdateDto dto,
+        IReadOnlyDictionary<int, Client> clients,
+        IReadOnlyDictionary<int, Restaurant> restaurants,
+        IReadOnlyDictionary<int, Dish> dishes,
+        out string reason)
+    {
+        if (!clients.ContainsKey(dto.ClientId))
+        {
+            reason = $"клиент с ID {dto.ClientId} не найден";
+            return false;
+        }
+
+        if (!restaurants.ContainsKey(dto.RestaurantId))
+        {
+            reason = $"ресторан с ID {dto.RestaurantId} не найден";
+            return false;
+        }
+
+        if (dto.CookedAt == default)
+        {
+            reason = "некорректная дата приготовления";
+            return false;
+        }
+
+        if (dto.DeliveredAt.HasValue && dto.DeliveredAt.Value < dto.CookedAt)
+        {
+            reason = "время доставки раньше времени приготовления";
+            return false;
+        }
+
+        if (dto.Items is null || dto.Items.Count == 0)
+        {
+            reason = "заказ не содержит позиций";
+            return false;
+        }
+
+        foreach (var item in dto.Items)
+        {
+            if (item.Quantity <= 0)
+            {
+                reason = $"некорректное количество ({item.Quantity}) для блюда ID {item.DishId}";
+                return false;
+            }
+
+            if (!dishes.ContainsKey(item.DishId))
+            {
+                reason = $"блюдо с ID {item.DishId} не найдено";
+                return false;
+            }
+        }
+
+        reason = string.Empty;
+        return true;
     }
 
     private static void ValidateOrderDto(OrderCreateUpdateDto dto)

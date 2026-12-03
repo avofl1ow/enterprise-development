@@ -1,9 +1,11 @@
+using FoodDelivery.Api.Grpc;
 using FoodDelivery.Api.Middleware;
 using FoodDelivery.Application.Contracts.Analytics;
 using FoodDelivery.Application.Contracts.Categories;
 using FoodDelivery.Application.Contracts.Clients;
 using FoodDelivery.Application.Contracts.Dishes;
 using FoodDelivery.Application.Contracts.Orders;
+using FoodDelivery.Application.Contracts.Protos;
 using FoodDelivery.Application.Contracts.Restaurants;
 using FoodDelivery.Application.Mapping;
 using FoodDelivery.Application.Services;
@@ -33,6 +35,46 @@ public static class ServiceCollectionExtensions
         services.AddEfCoreRepositories();
         services.AddMapping();
         services.AddApplicationServices();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Регистрирует gRPC-клиент и фоновый приёмник заказов, если в конфигурации включён режим <c>BusType = "gRPC"</c>.
+    /// </summary>
+    /// <param name="services">Коллекция сервисов DI.</param>
+    /// <param name="configuration">Конфигурация приложения.</param>
+    /// <returns>Обновлённая коллекция сервисов DI.</returns>
+    public static IServiceCollection AddGrpcReceiver(this IServiceCollection services, IConfiguration configuration)
+    {
+        var busType = configuration["BusType"];
+        if (!string.Equals(busType, "gRPC", StringComparison.OrdinalIgnoreCase))
+        {
+            return services;
+        }
+
+        var generatorAddress = configuration["Grpc:GeneratorAddress"] ?? "https+http://fooddelivery-generator-grpc";
+
+        services.AddGrpcClient<OrderGrpcService.OrderGrpcServiceClient>(options =>
+            {
+                options.Address = new Uri(generatorAddress);
+            })
+            .ConfigureHttpClient(httpClient =>
+            {
+                httpClient.Timeout = Timeout.InfiniteTimeSpan;
+            })
+            .ConfigureAdditionalHttpMessageHandlers((handlers, _) =>
+            {
+                for (var i = handlers.Count - 1; i >= 0; i--)
+                {
+                    if (handlers[i].GetType().Name.Contains("Resilience", StringComparison.OrdinalIgnoreCase))
+                    {
+                        handlers.RemoveAt(i);
+                    }
+                }
+            });
+
+        services.AddHostedService<FoodDeliveryGrpcClient>();
 
         return services;
     }

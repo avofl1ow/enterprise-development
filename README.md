@@ -14,8 +14,10 @@
 | `FoodDelivery.Application` | Прикладные асинхронные сервисы (`CategoryService`, `ClientService`, `RestaurantService`, `DishService`, `OrderService`, `AnalyticsService`) и конфигурация маппинга `Mapster` |
 | `FoodDelivery.Infrastructure.InMemory` | Потокобезопасные асинхронные in-memory репозитории поверх `DataSeeder` |
 | `FoodDelivery.Infrastructure.EfCore` | Слой персистентности на Entity Framework Core + MS SQL Server: `FoodDeliveryDbContext`, сидирование через `HasData`, EF Core-репозитории и миграции (`InitialCreate`) |
-| `FoodDelivery.Api` | ASP.NET Core Web API контроллеры, глобальный обработчик ошибок (`ApiExceptionHandler` -> `ProblemDetails`), OpenAPI + Scalar, интеграция с Aspire и автоприменение миграций в `Development` |
-| `aspire/FoodDelivery.AppHost` | Оркестратор `.NET Aspire`: контейнер MS SQL Server (порт `2433`, БД `food-delivery-db`) и запуск `FoodDelivery.Api` |
+| `FoodDelivery.Api` | ASP.NET Core Web API контроллеры, глобальный обработчик ошибок (`ApiExceptionHandler` -> `ProblemDetails`), OpenAPI + Scalar, фоновый gRPC-клиент (`FoodDeliveryGrpcClient`), интеграция с Aspire и автоприменение миграций в `Development` |
+| `FoodDelivery.Generator` | Библиотека генерации синтетических заказов на базе `Bogus` (`OrderGenerator`) с частью намеренно невалидных записей |
+| `FoodDelivery.Generator.Grpc` | gRPC-сервер потоковой генерации заказов (`FoodDeliveryGrpcServer`, Server Streaming) |
+| `aspire/FoodDelivery.AppHost` | Оркестратор `.NET Aspire`: контейнер MS SQL Server (порт `2433`, БД `food-delivery-db`), `FoodDelivery.Generator.Grpc` и `FoodDelivery.Api` |
 | `aspire/FoodDelivery.ServiceDefaults` | Общие настройки Aspire: OpenTelemetry (логи, метрики, трассировка), HealthChecks (`/health`, `/alive`), Service Discovery и Resilience |
 | `FoodDelivery.Tests` | Модульные тесты (xUnit v3) аналитических LINQ-запросов 1-й лабораторной работы |
 
