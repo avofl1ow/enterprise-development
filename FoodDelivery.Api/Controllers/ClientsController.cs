@@ -7,10 +7,13 @@ namespace FoodDelivery.Api.Controllers;
 /// Контроллер управления клиентами службы доставки.
 /// </summary>
 /// <param name="clientService">Сервис управления клиентами.</param>
+/// <param name="logger">Логгер контроллера клиентов.</param>
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public class ClientsController(IClientService clientService) : ControllerBase
+public class ClientsController(
+    IClientService clientService,
+    ILogger<ClientsController> logger) : ControllerBase
 {
     /// <summary>
     /// Возвращает список всех клиентов.
@@ -22,7 +25,10 @@ public class ClientsController(IClientService clientService) : ControllerBase
     [ProducesResponseType<IReadOnlyList<ClientDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<ClientDto>>> GetAll()
     {
-        return Ok(await clientService.GetAllAsync());
+        logger.LogInformation("Запрос на получение списка всех клиентов.");
+        var clients = await clientService.GetAllAsync();
+        logger.LogInformation("Возвращено клиентов: {Count}.", clients.Count);
+        return Ok(clients);
     }
 
     /// <summary>
@@ -37,7 +43,9 @@ public class ClientsController(IClientService clientService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ClientDto>> Get(int id)
     {
-        return Ok(await clientService.GetAsync(id));
+        logger.LogInformation("Запрос на получение клиента с ID {ClientId}.", id);
+        var client = await clientService.GetAsync(id);
+        return Ok(client);
     }
 
     /// <summary>
@@ -52,7 +60,9 @@ public class ClientsController(IClientService clientService) : ControllerBase
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ClientDto>> Create([FromBody] ClientCreateUpdateDto dto)
     {
+        logger.LogInformation("Запрос на создание клиента {FullName}.", dto.FullName);
         var created = await clientService.CreateAsync(dto);
+        logger.LogInformation("Клиент с ID {ClientId} успешно создан.", created.Id);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
@@ -70,7 +80,10 @@ public class ClientsController(IClientService clientService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ClientDto>> Update(int id, [FromBody] ClientCreateUpdateDto dto)
     {
-        return Ok(await clientService.UpdateAsync(id, dto));
+        logger.LogInformation("Запрос на обновление клиента с ID {ClientId}.", id);
+        var updated = await clientService.UpdateAsync(id, dto);
+        logger.LogInformation("Клиент с ID {ClientId} успешно обновлён.", id);
+        return Ok(updated);
     }
 
     /// <summary>
@@ -86,7 +99,9 @@ public class ClientsController(IClientService clientService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id)
     {
+        logger.LogInformation("Запрос на удаление клиента с ID {ClientId}.", id);
         await clientService.DeleteAsync(id);
+        logger.LogInformation("Клиент с ID {ClientId} успешно удалён.", id);
         return NoContent();
     }
 }

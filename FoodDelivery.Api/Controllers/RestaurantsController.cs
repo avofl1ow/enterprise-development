@@ -7,10 +7,13 @@ namespace FoodDelivery.Api.Controllers;
 /// Контроллер управления ресторанами-партнёрами.
 /// </summary>
 /// <param name="restaurantService">Сервис управления ресторанами.</param>
+/// <param name="logger">Логгер контроллера ресторанов.</param>
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public class RestaurantsController(IRestaurantService restaurantService) : ControllerBase
+public class RestaurantsController(
+    IRestaurantService restaurantService,
+    ILogger<RestaurantsController> logger) : ControllerBase
 {
     /// <summary>
     /// Возвращает список всех ресторанов.
@@ -22,7 +25,10 @@ public class RestaurantsController(IRestaurantService restaurantService) : Contr
     [ProducesResponseType<IReadOnlyList<RestaurantDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<RestaurantDto>>> GetAll()
     {
-        return Ok(await restaurantService.GetAllAsync());
+        logger.LogInformation("Запрос на получение списка всех ресторанов.");
+        var restaurants = await restaurantService.GetAllAsync();
+        logger.LogInformation("Возвращено ресторанов: {Count}.", restaurants.Count);
+        return Ok(restaurants);
     }
 
     /// <summary>
@@ -37,7 +43,9 @@ public class RestaurantsController(IRestaurantService restaurantService) : Contr
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RestaurantDto>> Get(int id)
     {
-        return Ok(await restaurantService.GetAsync(id));
+        logger.LogInformation("Запрос на получение ресторана с ID {RestaurantId}.", id);
+        var restaurant = await restaurantService.GetAsync(id);
+        return Ok(restaurant);
     }
 
     /// <summary>
@@ -52,7 +60,9 @@ public class RestaurantsController(IRestaurantService restaurantService) : Contr
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<RestaurantDto>> Create([FromBody] RestaurantCreateUpdateDto dto)
     {
+        logger.LogInformation("Запрос на создание ресторана {RestaurantName}.", dto.Name);
         var created = await restaurantService.CreateAsync(dto);
+        logger.LogInformation("Ресторан с ID {RestaurantId} успешно создан.", created.Id);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
@@ -70,7 +80,10 @@ public class RestaurantsController(IRestaurantService restaurantService) : Contr
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RestaurantDto>> Update(int id, [FromBody] RestaurantCreateUpdateDto dto)
     {
-        return Ok(await restaurantService.UpdateAsync(id, dto));
+        logger.LogInformation("Запрос на обновление ресторана с ID {RestaurantId}.", id);
+        var updated = await restaurantService.UpdateAsync(id, dto);
+        logger.LogInformation("Ресторан с ID {RestaurantId} успешно обновлён.", id);
+        return Ok(updated);
     }
 
     /// <summary>
@@ -86,7 +99,9 @@ public class RestaurantsController(IRestaurantService restaurantService) : Contr
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id)
     {
+        logger.LogInformation("Запрос на удаление ресторана с ID {RestaurantId}.", id);
         await restaurantService.DeleteAsync(id);
+        logger.LogInformation("Ресторан с ID {RestaurantId} успешно удалён.", id);
         return NoContent();
     }
 }
