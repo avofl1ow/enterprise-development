@@ -7,10 +7,13 @@ namespace FoodDelivery.Api.Controllers;
 /// Контроллер управления категориями блюд.
 /// </summary>
 /// <param name="categoryService">Сервис управления категориями.</param>
+/// <param name="logger">Логгер контроллера категорий.</param>
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public class CategoriesController(ICategoryService categoryService) : ControllerBase
+public class CategoriesController(
+    ICategoryService categoryService,
+    ILogger<CategoriesController> logger) : ControllerBase
 {
     /// <summary>
     /// Возвращает список всех категорий блюд.
@@ -22,7 +25,10 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     [ProducesResponseType<IReadOnlyList<CategoryDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<CategoryDto>>> GetAll()
     {
-        return Ok(await categoryService.GetAllAsync());
+        logger.LogInformation("Запрос на получение списка всех категорий.");
+        var categories = await categoryService.GetAllAsync();
+        logger.LogInformation("Возвращено категорий: {Count}.", categories.Count);
+        return Ok(categories);
     }
 
     /// <summary>
@@ -37,7 +43,9 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CategoryDto>> Get(int id)
     {
-        return Ok(await categoryService.GetAsync(id));
+        logger.LogInformation("Запрос на получение категории с ID {CategoryId}.", id);
+        var category = await categoryService.GetAsync(id);
+        return Ok(category);
     }
 
     /// <summary>
@@ -52,7 +60,9 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<CategoryDto>> Create([FromBody] CategoryCreateUpdateDto dto)
     {
+        logger.LogInformation("Запрос на создание категории {CategoryName}.", dto.Name);
         var created = await categoryService.CreateAsync(dto);
+        logger.LogInformation("Категория с ID {CategoryId} успешно создана.", created.Id);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
@@ -70,7 +80,10 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CategoryDto>> Update(int id, [FromBody] CategoryCreateUpdateDto dto)
     {
-        return Ok(await categoryService.UpdateAsync(id, dto));
+        logger.LogInformation("Запрос на обновление категории с ID {CategoryId}.", id);
+        var updated = await categoryService.UpdateAsync(id, dto);
+        logger.LogInformation("Категория с ID {CategoryId} успешно обновлена.", id);
+        return Ok(updated);
     }
 
     /// <summary>
@@ -86,7 +99,9 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id)
     {
+        logger.LogInformation("Запрос на удаление категории с ID {CategoryId}.", id);
         await categoryService.DeleteAsync(id);
+        logger.LogInformation("Категория с ID {CategoryId} успешно удалена.", id);
         return NoContent();
     }
 }

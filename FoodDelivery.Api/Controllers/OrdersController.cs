@@ -7,10 +7,13 @@ namespace FoodDelivery.Api.Controllers;
 /// Контроллер управления заказами.
 /// </summary>
 /// <param name="orderService">Сервис управления заказами.</param>
+/// <param name="logger">Логгер контроллера заказов.</param>
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public class OrdersController(IOrderService orderService) : ControllerBase
+public class OrdersController(
+    IOrderService orderService,
+    ILogger<OrdersController> logger) : ControllerBase
 {
     /// <summary>
     /// Возвращает список всех заказов.
@@ -22,7 +25,10 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     [ProducesResponseType<IReadOnlyList<OrderDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<OrderDto>>> GetAll()
     {
-        return Ok(await orderService.GetAllAsync());
+        logger.LogInformation("Запрос на получение списка всех заказов.");
+        var orders = await orderService.GetAllAsync();
+        logger.LogInformation("Возвращено заказов: {Count}.", orders.Count);
+        return Ok(orders);
     }
 
     /// <summary>
@@ -37,7 +43,9 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderDto>> Get(int id)
     {
-        return Ok(await orderService.GetAsync(id));
+        logger.LogInformation("Запрос на получение заказа с ID {OrderId}.", id);
+        var order = await orderService.GetAsync(id);
+        return Ok(order);
     }
 
     /// <summary>
@@ -53,7 +61,13 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderDto>> Create([FromBody] OrderCreateUpdateDto dto)
     {
+        logger.LogInformation(
+            "Запрос на создание заказа (ClientId={ClientId}, RestaurantId={RestaurantId}, ItemsCount={ItemsCount}).",
+            dto.ClientId,
+            dto.RestaurantId,
+            dto.Items.Count);
         var created = await orderService.CreateAsync(dto);
+        logger.LogInformation("Заказ с ID {OrderId} успешно создан (TotalAmount={TotalAmount}).", created.Id, created.TotalAmount);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
@@ -71,7 +85,10 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<OrderDto>> Update(int id, [FromBody] OrderCreateUpdateDto dto)
     {
-        return Ok(await orderService.UpdateAsync(id, dto));
+        logger.LogInformation("Запрос на обновление заказа с ID {OrderId}.", id);
+        var updated = await orderService.UpdateAsync(id, dto);
+        logger.LogInformation("Заказ с ID {OrderId} успешно обновлён.", id);
+        return Ok(updated);
     }
 
     /// <summary>
@@ -86,7 +103,9 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int id)
     {
+        logger.LogInformation("Запрос на удаление заказа с ID {OrderId}.", id);
         await orderService.DeleteAsync(id);
+        logger.LogInformation("Заказ с ID {OrderId} успешно удалён.", id);
         return NoContent();
     }
 }

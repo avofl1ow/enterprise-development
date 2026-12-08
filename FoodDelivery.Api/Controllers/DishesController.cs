@@ -7,10 +7,13 @@ namespace FoodDelivery.Api.Controllers;
 /// Контроллер управления блюдами меню.
 /// </summary>
 /// <param name="dishService">Сервис управления блюдами.</param>
+/// <param name="logger">Логгер контроллера блюд.</param>
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public class DishesController(IDishService dishService) : ControllerBase
+public class DishesController(
+    IDishService dishService,
+    ILogger<DishesController> logger) : ControllerBase
 {
     /// <summary>
     /// Возвращает список всех блюд.
@@ -22,7 +25,10 @@ public class DishesController(IDishService dishService) : ControllerBase
     [ProducesResponseType<IReadOnlyList<DishDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<DishDto>>> GetAll()
     {
-        return Ok(await dishService.GetAllAsync());
+        logger.LogInformation("Запрос на получение списка всех блюд.");
+        var dishes = await dishService.GetAllAsync();
+        logger.LogInformation("Возвращено блюд: {Count}.", dishes.Count);
+        return Ok(dishes);
     }
 
     /// <summary>
@@ -37,7 +43,9 @@ public class DishesController(IDishService dishService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<DishDto>> Get(int id)
     {
-        return Ok(await dishService.GetAsync(id));
+        logger.LogInformation("Запрос на получение блюда с ID {DishId}.", id);
+        var dish = await dishService.GetAsync(id);
+        return Ok(dish);
     }
 
     /// <summary>
@@ -53,7 +61,9 @@ public class DishesController(IDishService dishService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<DishDto>> Create([FromBody] DishCreateUpdateDto dto)
     {
+        logger.LogInformation("Запрос на создание блюда {DishTitle} (CategoryId={CategoryId}).", dto.Title, dto.CategoryId);
         var created = await dishService.CreateAsync(dto);
+        logger.LogInformation("Блюдо с ID {DishId} успешно создано.", created.Id);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
@@ -71,7 +81,10 @@ public class DishesController(IDishService dishService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<DishDto>> Update(int id, [FromBody] DishCreateUpdateDto dto)
     {
-        return Ok(await dishService.UpdateAsync(id, dto));
+        logger.LogInformation("Запрос на обновление блюда с ID {DishId}.", id);
+        var updated = await dishService.UpdateAsync(id, dto);
+        logger.LogInformation("Блюдо с ID {DishId} успешно обновлено.", id);
+        return Ok(updated);
     }
 
     /// <summary>
@@ -87,7 +100,9 @@ public class DishesController(IDishService dishService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int id)
     {
+        logger.LogInformation("Запрос на удаление блюда с ID {DishId}.", id);
         await dishService.DeleteAsync(id);
+        logger.LogInformation("Блюдо с ID {DishId} успешно удалено.", id);
         return NoContent();
     }
 }

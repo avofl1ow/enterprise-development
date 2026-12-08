@@ -9,10 +9,13 @@ namespace FoodDelivery.Api.Controllers;
 /// Контроллер аналитических запросов службы доставки еды.
 /// </summary>
 /// <param name="analyticsService">Сервис аналитических запросов.</param>
+/// <param name="logger">Логгер контроллера аналитики.</param>
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]
-public class AnalyticsController(IAnalyticsService analyticsService) : ControllerBase
+public class AnalyticsController(
+    IAnalyticsService analyticsService,
+    ILogger<AnalyticsController> logger) : ControllerBase
 {
     /// <summary>
     /// Возвращает топ-5 ресторанов по количеству оформленных заказов.
@@ -24,7 +27,10 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
     [ProducesResponseType<IReadOnlyList<TopRestaurantDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<TopRestaurantDto>>> GetTop5RestaurantsByOrderCount()
     {
-        return Ok(await analyticsService.GetTop5RestaurantsByOrderCountAsync());
+        logger.LogInformation("Запрос аналитики: топ-5 ресторанов по количеству заказов.");
+        var result = await analyticsService.GetTop5RestaurantsByOrderCountAsync();
+        logger.LogInformation("Возвращено ресторанов в топе: {Count}.", result.Count);
+        return Ok(result);
     }
 
     /// <summary>
@@ -37,7 +43,10 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
     [ProducesResponseType<IReadOnlyList<OrderDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<OrderDto>>> GetOrdersWithMinimumDeliveryTime()
     {
-        return Ok(await analyticsService.GetOrdersWithMinimumDeliveryTimeAsync());
+        logger.LogInformation("Запрос аналитики: заказы с минимальным временем доставки.");
+        var result = await analyticsService.GetOrdersWithMinimumDeliveryTimeAsync();
+        logger.LogInformation("Найдено самых быстрых заказов: {Count}.", result.Count);
+        return Ok(result);
     }
 
     /// <summary>
@@ -52,7 +61,10 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<ClientDto>>> GetClientsByRestaurant(int restaurantId)
     {
-        return Ok(await analyticsService.GetClientsByRestaurantAsync(restaurantId));
+        logger.LogInformation("Запрос аналитики: клиенты ресторана с ID {RestaurantId}.", restaurantId);
+        var result = await analyticsService.GetClientsByRestaurantAsync(restaurantId);
+        logger.LogInformation("Найдено клиентов ресторана {RestaurantId}: {Count}.", restaurantId, result.Count);
+        return Ok(result);
     }
 
     /// <summary>
@@ -70,7 +82,13 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
         [FromQuery] DateTime startDate,
         [FromQuery] DateTime endDate)
     {
-        return Ok(await analyticsService.GetCategorySummaryForPeriodAsync(startDate, endDate));
+        logger.LogInformation(
+            "Запрос аналитики: сводка по категориям за период с {StartDate} по {EndDate}.",
+            startDate,
+            endDate);
+        var result = await analyticsService.GetCategorySummaryForPeriodAsync(startDate, endDate);
+        logger.LogInformation("Сформирована сводка по категориям: {Count} записей.", result.Count);
+        return Ok(result);
     }
 
     /// <summary>
@@ -83,6 +101,9 @@ public class AnalyticsController(IAnalyticsService analyticsService) : Controlle
     [ProducesResponseType<IReadOnlyList<TopSpendingClientDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<TopSpendingClientDto>>> GetClientsWithHighestTotalSpend()
     {
-        return Ok(await analyticsService.GetClientsWithHighestTotalSpendAsync());
+        logger.LogInformation("Запрос аналитики: клиенты с наибольшей общей суммой заказов.");
+        var result = await analyticsService.GetClientsWithHighestTotalSpendAsync();
+        logger.LogInformation("Найдено клиентов с максимальными тратами: {Count}.", result.Count);
+        return Ok(result);
     }
 }
