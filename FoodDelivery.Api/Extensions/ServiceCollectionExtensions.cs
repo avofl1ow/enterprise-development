@@ -53,7 +53,7 @@ public static class ServiceCollectionExtensions
             return services;
         }
 
-        var generatorAddress = configuration["Grpc:GeneratorAddress"] ?? "https+http://fooddelivery-generator-grpc";
+        var generatorAddress = configuration["Grpc:GeneratorAddress"] ?? "http://fooddelivery-generator-grpc";
 
         services.AddGrpcClient<OrderGrpcService.OrderGrpcServiceClient>(options =>
             {
